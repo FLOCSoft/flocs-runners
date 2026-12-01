@@ -4,6 +4,7 @@ from .utils import (
     extract_obsid_from_ms,
     get_container_env_var,
 )
+from .utils.sdr import LoTSSSDRDownloader
 import glob
 import os
 import pathlib
@@ -87,11 +88,11 @@ class DDFConfig:
                 f"cd {shlex.quote(self.rundir)} || exit $?",
                 f"{shlex.join(command)} > {shlex.quote(log_path)} 2>&1",
                 "status=$?",
-                "if [ \"$status\" -eq 0 ]; then",
+                'if [ "$status" -eq 0 ]; then',
                 "    cd / || exit $?",
                 f"    mv -- {shlex.quote(self.rundir)} {shlex.quote(outpath)} || exit $?",
                 "fi",
-                "exit \"$status\"",
+                'exit "$status"',
                 "",
             ]
         )
@@ -241,10 +242,14 @@ class DDFConfig:
 
         return (dir_coordination, dir_slurmlogs)
 
+    def prepare_config_lite(self, ddf_lite_produc_path: Path):
+        pass
+
 
 def ddf_pipeline(
     mspath: Annotated[str, Parameter(help="Directory where MSes are located.")],
     config_file: Annotated[str, Parameter(help="Configuration file containing the ddf-pipeline settings.")],
+    lite: Annotated[bool, Parameter(help="Run ddf-lite. Requires less compute by starting from a LoTSS model.")],
     scheduler: Annotated[
         str,
         Parameter(help="System scheduler to use."),
@@ -295,22 +300,18 @@ def ddf_pipeline(
         os.path.abspath(args["config_file"]),
         outdir=outdir,
     )
-    unneeded_keys = [
-        "mspath",
-        "scheduler",
-        "rundir",
-        "slurm_queue",
-        "slurm_account",
-        "slurm_time",
-        "slurm_cores",
-        "slurm_memory",
-        "restart",
-        "outdir",
-        "use_node_scratch",
-    ]
-    args_for_linc = args.copy()
-    for key in unneeded_keys:
-        args_for_linc.pop(key)
+    if args["lite"]:
+        downloader = LoTSSSDRDownloader()
+        field_id = downloader.get_field_id(list(Path(args["mspath"]["path"]).glob("*pre-cal.ms"))[0])
+        try:
+            downloader.find_record(field_id)
+        except LookupError:
+            logger.critical("Observation is not an exact LoTSS pointing. DDF-lite is not yet available for this.")
+        output_dir = Path.cwd() / f"ddf_lite_{field_id}"
+        output_dir.mkdir(exist_ok=True)
+        downloader.download_products(output_dir=output_dir)
+
+        config.prepare_config_lite(output_dir)
     if args["use_node_scratch"]:
         args["rundir"] = "$TMPDIR"
     config.run_workflow(
