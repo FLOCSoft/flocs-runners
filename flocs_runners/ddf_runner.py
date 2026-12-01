@@ -305,13 +305,13 @@ def ddf_pipeline(
         field_id = downloader.get_field_id(list(Path(args["mspath"]["path"]).glob("*pre-cal.ms"))[0])
         try:
             downloader.find_record(field_id)
+            output_dir = Path.cwd() / f"ddf_lite_{field_id}"
+            output_dir.mkdir(exist_ok=True)
+            downloader.download_products(output_dir=output_dir)
+            config.prepare_config_lite(output_dir)
         except LookupError:
             logger.critical("Observation is not an exact LoTSS pointing. DDF-lite is not yet available for this.")
-        output_dir = Path.cwd() / f"ddf_lite_{field_id}"
-        output_dir.mkdir(exist_ok=True)
-        downloader.download_products(output_dir=output_dir)
 
-        config.prepare_config_lite(output_dir)
     if args["use_node_scratch"]:
         args["rundir"] = "$TMPDIR"
     config.run_workflow(
