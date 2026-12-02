@@ -13,7 +13,7 @@ dependencies = ["cyclopts", "cwltool==3.1.20251031082601", "numpy","structlog", 
 flocs-run = "flocs_runners.flocs_run:main"
 
 [tool.setuptools]
-packages = ["flocs_runners"]
+packages = ["flocs_runners", "flocs_runners.utils"]
 
 [tool.ruff]
 line-length = 120
