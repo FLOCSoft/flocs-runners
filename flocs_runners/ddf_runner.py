@@ -336,6 +336,7 @@ def ddf_pipeline(
             output_dir.mkdir(exist_ok=True)
             downloader.download_products()
             downloader.extract_products()
+            downloader.validate_products()
             config.prepare_config_lite(output_dir)
         except LookupError:
             logger.warning("Observation is not an exact LoTSS pointing. DDF-lite is not yet available for this.")

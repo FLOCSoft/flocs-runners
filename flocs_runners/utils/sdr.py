@@ -108,7 +108,7 @@ class LoTSSSDRDownloader:
             with tarfile.open(tar, "r") as t:
                 t.extractall(self.output_dir, filter="data")
 
-    def validate_dicomodel(self):
+    def update_dicomodel(self):
         REQUIRED_KEYS = {
             "Weight": {
                 "EnableSigmoidTaper": 0,
@@ -129,4 +129,18 @@ class LoTSSSDRDownloader:
                         dm["GD"][section][k] = v
 
     def validate_products(self):
-        self.validate_dicomodel()
+        success = True
+        REQUIRED_FILES = [
+            "image_full_ampphase_di_m.NS.DicoModel",
+            "image_full_ampphase_di_m.NS.app.restored.fits",
+            "image_full_ampphase_di_m.NS.mask01.fits",
+            "image_dirin_SSD_m.npy.ClusterCat.npy",
+        ]
+        for f in REQUIRED_FILES:
+            if not (self.output_dir / f).exists():
+                print(f"{f} does NOT exist.")
+                success = False
+        self.update_dicomodel()
+
+        if not success:
+            raise RuntimeError("Certain LoTSS products required for ddf lite were missing or corrupt.")
