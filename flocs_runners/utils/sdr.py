@@ -55,8 +55,15 @@ class LoTSSSDRDownloader:
             try:
                 content_url = self.record["files"]["entries"][dl_product]["links"]["content"]
             except KeyError as error:
-                # TODO: if uv_misc.tar is missing (DR2 field), check for uv.tar first.
-                raise LookupError(f"Record {self.record['id']} has no {dl_product} file") from error
+                if dl_product == "uv_misc.tar":
+                    print("Could not find uv_misc.tar. This may be a DR2 field; trying uv.tar")
+                    dl_product = "uv.tar"
+                    try:
+                        content_url = self.record["files"]["entries"][dl_product]["links"]["content"]
+                    except KeyError:
+                        raise LookupError(f"Record {self.record['id']} has no {dl_product} file") from error
+                else:
+                    raise LookupError(f"Record {self.record['id']} has no {dl_product} file") from error
 
             deadline = None
             while True:
