@@ -306,7 +306,7 @@ def ddf_pipeline(
             downloader.extract_products()
             config.prepare_config_lite(output_dir)
         except LookupError:
-            logger.critical("Observation is not an exact LoTSS pointing. DDF-lite is not yet available for this.")
+            logger.warning("Observation is not an exact LoTSS pointing. DDF-lite is not yet available for this.")
 
     if args["use_node_scratch"]:
         args["rundir"] = "$TMPDIR"

@@ -3,6 +3,7 @@
 
 import casacore.tables as ct
 import json
+import pickle
 import sys
 import tarfile
 import time
@@ -49,6 +50,7 @@ class LoTSSSDRDownloader:
             product = self.output_dir / dl_product
             if product.exists():
                 print(f"Output already exists: {product}")
+                continue
 
             try:
                 content_url = self.record["files"]["entries"][dl_product]["links"]["content"]
@@ -61,7 +63,7 @@ class LoTSSSDRDownloader:
                 if deadline is not None and time.monotonic() >= deadline:
                     raise TimeoutError(f"{dl_product} did not become available within five days")
 
-                with urlopen(content_url) as response:
+                with urlopen(content_url, timeout=None) as response:
                     if response.status == 202:
                         message = json.load(response).get("message", "File retrieval has been requested.")
                         if deadline is None:
@@ -85,7 +87,12 @@ class LoTSSSDRDownloader:
                                         status = f"[{bar}] {progress:6.1%}"
                                     else:
                                         status = f"{downloaded:,} bytes"
-                                    print(f"\rDownloading {dl_product}: {status}", end="", file=sys.stderr, flush=True)
+                                    print(
+                                        f"\rDownloading {dl_product}: {status}",
+                                        end="",
+                                        file=sys.stderr,
+                                        flush=True,
+                                    )
                         if sys.stderr.isatty():
                             print(file=sys.stderr)
                         break
@@ -100,3 +107,26 @@ class LoTSSSDRDownloader:
             print(f"Extracting {tar}")
             with tarfile.open(tar, "r") as t:
                 t.extractall(self.output_dir, filter="data")
+
+    def validate_dicomodel(self):
+        REQUIRED_KEYS = {
+            "Weight": {
+                "EnableSigmoidTaper": 0,
+                "SigmoidTaperInnerCutoff": 0,
+                "SigmoidTaperOuterCutoff": 0,
+                "SigmoidTaperInnerRolloffStrength": 0.5,
+                "SigmoidTaperOuterRolloffStrength": 0.5,
+            }
+        }
+        with (self.output_dir / "image_full_ampphase_di_m.NS.DicoModel").open("rb") as f:
+            dm = pickle.load(f)
+            for section, keys in REQUIRED_KEYS.items():
+                for k, v in keys.items():
+                    if k in dm["GD"][section]:
+                        continue
+                    else:
+                        print(f"Adding {k} = {v} to {section}")
+                        dm["GD"][section][k] = v
+
+    def validate_products(self):
+        self.validate_dicomodel()
