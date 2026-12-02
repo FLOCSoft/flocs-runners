@@ -158,6 +158,6 @@ class LoTSSSDRDownloader:
                 success = False
 
         if not success:
-            raise RuntimeError("Certain LoTSS products required for ddf lite were missing or corrupt.")
+            raise DDFLiteValidationError("Certain LoTSS products required for ddf lite were missing or corrupt.")
         else:
             self.update_dicomodel()
