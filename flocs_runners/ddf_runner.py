@@ -1,5 +1,6 @@
 from .utils import add_slurm_skeleton_ddf, detect_compute_cluster, extract_obsid_from_ms, get_container_env_var, sdr
 from .utils.sdr import LoTSSSDRDownloader
+import configparser
 import glob
 import os
 import pathlib
@@ -237,8 +238,39 @@ class DDFConfig:
 
         return (dir_coordination, dir_slurmlogs)
 
-    def prepare_config_lite(self, ddf_lite_produc_path: Path):
-        pass
+    def prepare_config_lite(self, ddf_lite_product_path: Path):
+        config = configparser.ConfigParser()
+        config.optionxform = str
+        with open(self.ddfconfig, "r") as f:
+            config.read_file(f)
+        if "inputmodel" not in config.keys():
+            config.add_section("inputmodel")
+        config.set(
+            "inputmodel",
+            "basedicomodel",
+            (ddf_lite_product_path / "image_full_ampphase_di_m").as_posix(),
+        )
+        config.set(
+            "inputmodel",
+            "basemaskname",
+            (ddf_lite_product_path / "image_full_ampphase_di_m.NS.mask01.fits").as_posix(),
+        )
+        config.set(
+            "inputmodel",
+            "baseimagename",
+            (ddf_lite_product_path / "image_full_ampphase_di_m.NS.app.restored.fits").as_posix(),
+        )
+
+        config.set(
+            "image",
+            "clusterfile",
+            (ddf_lite_product_path / "image_dirin_SSD_m.npy.ClusterCat.npy").as_posix(),
+        )
+
+        new_config = ddf_lite_product_path / f"ddf-lite_L{self.obsid}.cfg")
+        with new_config.open("w") as f:
+            config.write(f)
+        self.ddfconfig = new_config.as_posix()
 
 
 def ddf_pipeline(
