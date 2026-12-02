@@ -268,7 +268,7 @@ class DDFConfig:
             (ddf_lite_product_path / "image_dirin_SSD_m.npy.ClusterCat.npy").as_posix(),
         )
 
-        new_config = ddf_lite_product_path / f"ddf-lite_L{self.obsid}.cfg")
+        new_config = ddf_lite_product_path / f"ddf-lite_L{self.obsid}.cfg"
         with new_config.open("w") as f:
             config.write(f)
         self.ddfconfig = new_config.as_posix()
@@ -289,7 +289,9 @@ class DDFConfig:
 def ddf_pipeline(
     mspath: Annotated[str, Parameter(help="Directory where MSes are located.")],
     config_file: Annotated[str, Parameter(help="Configuration file containing the ddf-pipeline settings.")],
-    lite: Annotated[bool, Parameter(help="Run ddf-lite. Requires less compute by starting from a LoTSS model.")],
+    lite: Annotated[
+        bool, Parameter(help="Run ddf-lite. Requires less compute by starting from a LoTSS model.")
+    ] = False,
     scheduler: Annotated[
         str,
         Parameter(help="System scheduler to use."),
@@ -341,12 +343,12 @@ def ddf_pipeline(
         outdir=outdir,
     )
     if args["lite"]:
-        field_id = sdr.get_field_id(list(Path(args["mspath"]["path"]).glob("*pre-cal.ms"))[0])
+        field_id = sdr.get_field_id(list(Path(args["mspath"]).glob("*pre-cal.ms"))[0])
         output_dir = Path.cwd() / f"ddf_lite_{field_id}"
-        downloader = LoTSSSDRDownloader(output_dir=output_dir)
-        downloader.find_record(field_id)
+        output_dir.mkdir(exist_ok=True)
         try:
-            output_dir.mkdir(exist_ok=True)
+            downloader = LoTSSSDRDownloader(output_dir=output_dir)
+            downloader.find_record(field_id)
             downloader.download_products()
             downloader.extract_products()
             downloader.validate_products()

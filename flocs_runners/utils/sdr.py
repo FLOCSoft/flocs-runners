@@ -125,6 +125,7 @@ class LoTSSSDRDownloader:
                 "SigmoidTaperOuterRolloffStrength": 0.5,
             }
         }
+        changed = False
         with (self.output_dir / "image_full_ampphase_di_m.NS.DicoModel").open("rb") as f:
             dm = pickle.load(f)
             for section, keys in REQUIRED_KEYS.items():
@@ -134,6 +135,11 @@ class LoTSSSDRDownloader:
                     else:
                         print(f"Adding {k} = {v} to {section}")
                         dm["GD"][section][k] = v
+                        changed = True
+        if changed:
+            print("Overwriting DicoModel with updated version.")
+            with (self.output_dir / "image_full_ampphase_di_m.NS.DicoModel").open("wb") as f:
+                pickle.dump(dm, f)
 
     def validate_products(self):
         success = True
