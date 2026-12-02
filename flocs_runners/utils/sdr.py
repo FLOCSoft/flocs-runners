@@ -3,7 +3,6 @@
 
 import casacore.tables as ct
 import json
-import shutil
 import sys
 import tarfile
 import time
@@ -60,20 +59,35 @@ class LoTSSSDRDownloader:
             deadline = None
             while True:
                 if deadline is not None and time.monotonic() >= deadline:
-                    raise TimeoutError("images.tar did not become available within five days")
+                    raise TimeoutError(f"{dl_product} did not become available within five days")
 
-                with urlopen(content_url, timeout=60) as response:
+                with urlopen(content_url) as response:
                     if response.status == 202:
                         message = json.load(response).get("message", "File retrieval has been requested.")
                         if deadline is None:
                             deadline = time.monotonic() + 5 * 24 * 60 * 60
-                            print(f"{message} Waiting up to five days.", file=sys.stderr, flush=True)
+                            print(f"{message}\n\nWaiting up to five days.", file=sys.stderr, flush=True)
                         retry_after = min(
                             int(response.headers.get("Retry-After", 60)), int(deadline - time.monotonic())
                         )
                     else:
+                        total = int(response.headers.get("Content-Length", 0))
+                        downloaded = 0
                         with product.open("xb") as archive:
-                            shutil.copyfileobj(response, archive, length=1024 * 1024)
+                            while chunk := response.read(1024 * 1024):
+                                archive.write(chunk)
+                                downloaded += len(chunk)
+                                if sys.stderr.isatty():
+                                    if total:
+                                        progress = min(downloaded / total, 1)
+                                        filled = int(progress * 30)
+                                        bar = "=" * filled + " " * (30 - filled)
+                                        status = f"[{bar}] {progress:6.1%}"
+                                    else:
+                                        status = f"{downloaded:,} bytes"
+                                    print(f"\rDownloading {dl_product}: {status}", end="", file=sys.stderr, flush=True)
+                        if sys.stderr.isatty():
+                            print(file=sys.stderr)
                         break
 
                 time.sleep(max(0, retry_after))

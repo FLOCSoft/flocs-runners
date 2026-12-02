@@ -1,9 +1,4 @@
-from .utils import (
-    add_slurm_skeleton_ddf,
-    detect_compute_cluster,
-    extract_obsid_from_ms,
-    get_container_env_var,
-)
+from .utils import add_slurm_skeleton_ddf, detect_compute_cluster, extract_obsid_from_ms, get_container_env_var, sdr
 from .utils.sdr import LoTSSSDRDownloader
 import glob
 import os
@@ -301,13 +296,14 @@ def ddf_pipeline(
         outdir=outdir,
     )
     if args["lite"]:
-        downloader = LoTSSSDRDownloader()
-        field_id = downloader.get_field_id(list(Path(args["mspath"]["path"]).glob("*pre-cal.ms"))[0])
+        field_id = sdr.get_field_id(list(Path(args["mspath"]["path"]).glob("*pre-cal.ms"))[0])
+        output_dir = Path.cwd() / f"ddf_lite_{field_id}"
+        downloader = LoTSSSDRDownloader(output_dir=output_dir)
+        downloader.find_record(field_id)
         try:
-            downloader.find_record(field_id)
-            output_dir = Path.cwd() / f"ddf_lite_{field_id}"
             output_dir.mkdir(exist_ok=True)
-            downloader.download_products(output_dir=output_dir)
+            downloader.download_products()
+            downloader.extract_products()
             config.prepare_config_lite(output_dir)
         except LookupError:
             logger.critical("Observation is not an exact LoTSS pointing. DDF-lite is not yet available for this.")
