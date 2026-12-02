@@ -153,7 +153,8 @@ class LoTSSSDRDownloader:
             if not (self.output_dir / f).exists():
                 print(f"{f} does NOT exist.")
                 success = False
-        self.update_dicomodel()
 
         if not success:
             raise RuntimeError("Certain LoTSS products required for ddf lite were missing or corrupt.")
+        else:
+            self.update_dicomodel()
