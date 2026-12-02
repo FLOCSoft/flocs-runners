@@ -1,5 +1,5 @@
 from .utils import add_slurm_skeleton_ddf, detect_compute_cluster, extract_obsid_from_ms, get_container_env_var, sdr
-from .utils.sdr import LoTSSSDRDownloader
+from .utils.sdr import DDFLiteValidationError, LoTSSSDRDownloader
 import configparser
 import glob
 import os
@@ -355,6 +355,8 @@ def ddf_pipeline(
             config.prepare_config_lite(output_dir)
         except LookupError:
             logger.warning("Observation is not an exact LoTSS pointing. DDF-lite is not yet available for this.")
+        except DDFLiteValidationError:
+            logger.critical("One or more LoTSS products failed to validate.")
 
     if args["use_node_scratch"]:
         args["rundir"] = "$TMPDIR"

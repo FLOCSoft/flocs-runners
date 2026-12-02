@@ -26,6 +26,9 @@ def get_field_id(ms: str | Path) -> str:
         return str(field_id).strip()
 
 
+class DDFLiteValidationError(Exception):
+    pass
+
 class LoTSSSDRDownloader:
     def __init__(self, output_dir: Path = Path.cwd()):
         self.API_URL = "https://repository.surf.nl/api/records"
