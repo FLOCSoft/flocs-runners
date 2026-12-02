@@ -50,6 +50,7 @@ class DDFConfig:
         self.rundir = tempfile.mkdtemp(prefix=f"tmp.DDF-pipeline_L{self.obsid}.", dir=workdir)
 
     def move_results_from_rundir(self):
+        self.make_symlinks_relative()
         source = self.rundir if self.restarting else pathlib.Path(self.rundir).parent.absolute().as_posix()
         outpath = self.get_results_path()
         logger.info(f"Copying results from {source} to: {outpath}")
@@ -271,6 +272,18 @@ class DDFConfig:
         with new_config.open("w") as f:
             config.write(f)
         self.ddfconfig = new_config.as_posix()
+
+    def make_symlinks_relative(self):
+        """Make internal solution links relative before moving the run directory."""
+        root = Path(self.rundir)
+        for link in (root / "SOLSDIR").rglob("*.npz"):
+            if link.is_symlink():
+                target = Path(os.readlink(link))
+                if target.is_absolute() and target.is_relative_to(root):
+                    if not link.is_file():
+                        raise FileNotFoundError(f"Missing DDF solution: {link} -> {target}")
+                    link.unlink()
+                    link.symlink_to(os.path.relpath(target, link.parent))
 
 
 def ddf_pipeline(
