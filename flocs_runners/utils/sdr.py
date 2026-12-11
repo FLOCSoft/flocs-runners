@@ -126,13 +126,14 @@ class LoTSSSDRDownloader:
 
     def update_dicomodel(self):
         REQUIRED_KEYS = {
+            "Data": {"Dask": False},
             "Weight": {
                 "EnableSigmoidTaper": 0,
                 "SigmoidTaperInnerCutoff": 0,
                 "SigmoidTaperOuterCutoff": 0,
                 "SigmoidTaperInnerRolloffStrength": 0.5,
                 "SigmoidTaperOuterRolloffStrength": 0.5,
-            }
+            },
         }
         changed = False
         with (self.output_dir / "image_full_ampphase_di_m.NS.DicoModel").open("rb") as f:
