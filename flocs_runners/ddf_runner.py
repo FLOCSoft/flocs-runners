@@ -50,7 +50,7 @@ class DDFConfig:
         self.rundir = tempfile.mkdtemp(prefix=f"tmp.DDF-pipeline_L{self.obsid}.", dir=workdir)
 
     def move_results_from_rundir(self):
-        self.make_symlinks_relative()
+        self.make_symlinks_relative(self.rundir)
         source = self.rundir if self.restarting else pathlib.Path(self.rundir).parent.absolute().as_posix()
         outpath = self.get_results_path()
         logger.info(f"Copying results from {source} to: {outpath}")
@@ -62,6 +62,12 @@ class DDFConfig:
 
     def submit_restart(self, ddf_container: str, slurm_params: dict):
         command = ["apptainer", "exec", ddf_container, "pipeline.py", self.ddfconfig]
+        normalize_links = [
+            sys.executable,
+            "-c",
+            "import sys; from flocs_runners.ddf_runner import DDFConfig; DDFConfig.make_symlinks_relative(sys.argv[1])",
+            self.rundir,
+        ]
         log_path = os.path.join(self.rundir, "log_DDF-pipeline.txt")
         outpath = self.get_results_path()
 
@@ -86,6 +92,7 @@ class DDFConfig:
                 f"{shlex.join(command)} > {shlex.quote(log_path)} 2>&1",
                 "status=$?",
                 'if [ "$status" -eq 0 ]; then',
+                f"    {shlex.join(normalize_links)} >> {shlex.quote(log_path)} 2>&1 || exit $?",
                 "    cd / || exit $?",
                 f"    mv -- {shlex.quote(self.rundir)} {shlex.quote(outpath)} || exit $?",
                 "fi",
@@ -273,9 +280,10 @@ class DDFConfig:
             config.write(f)
         self.ddfconfig = new_config.as_posix()
 
-    def make_symlinks_relative(self):
+    @staticmethod
+    def make_symlinks_relative(rundir: str):
         """Make internal solution links relative before moving the run directory."""
-        root = Path(self.rundir)
+        root = Path(rundir)
         for link in (root / "SOLSDIR").rglob("*.npz"):
             if link.is_symlink():
                 target = Path(os.readlink(link))
