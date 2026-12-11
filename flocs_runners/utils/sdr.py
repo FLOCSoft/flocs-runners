@@ -120,6 +120,7 @@ class LoTSSSDRDownloader:
 
     def update_dicomodel(self):
         REQUIRED_KEYS = {
+            "Data": {"Dask": False},
             "Weight": {
                 "EnableSigmoidTaper": 0,
                 "SigmoidTaperInnerCutoff": 0,
