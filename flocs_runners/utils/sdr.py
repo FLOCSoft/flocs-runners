@@ -3,6 +3,7 @@
 
 import casacore.tables as ct
 import json
+import numpy as np
 import pickle
 import sys
 import tarfile
@@ -19,6 +20,10 @@ def get_field_id(ms: str | Path) -> str:
 
     with ct.table(f"{path}::OBSERVATION", ack=False) as observation:
         field_id = observation.getcell("LOFAR_TARGET", 0)
+
+    target = np.asarray(field_id)
+    if target.size == 1:
+        field_id = target.item()
 
     if isinstance(field_id, bytes):
         return field_id.decode().strip()
