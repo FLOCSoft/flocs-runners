@@ -246,21 +246,14 @@ class DDFConfig:
             config.read_file(f)
         if "inputmodel" not in config.keys():
             config.add_section("inputmodel")
-        config.set(
-            "inputmodel",
-            "basedicomodel",
-            (ddf_lite_product_path / "image_full_ampphase_di_m").as_posix(),
-        )
+        image_stem = (ddf_lite_product_path / "image_full_ampphase_di_m.NS").as_posix()
+        config.set("inputmodel", "basedicomodel", image_stem)
         config.set(
             "inputmodel",
             "basemaskname",
             (ddf_lite_product_path / "image_full_ampphase_di_m.NS.mask01.fits").as_posix(),
         )
-        config.set(
-            "inputmodel",
-            "baseimagename",
-            (ddf_lite_product_path / "image_full_ampphase_di_m.NS.app.restored.fits").as_posix(),
-        )
+        config.set("inputmodel", "baseimagename", image_stem)
 
         config.set(
             "image",
