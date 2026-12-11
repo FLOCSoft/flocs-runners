@@ -249,7 +249,7 @@ class DDFConfig:
         config.set(
             "inputmodel",
             "basedicomodel",
-            (ddf_lite_product_path / "image_full_ampphase_di_m").as_posix(),
+            (ddf_lite_product_path / "image_full_ampphase_di_m.NS").as_posix(),
         )
         config.set(
             "inputmodel",
@@ -259,7 +259,7 @@ class DDFConfig:
         config.set(
             "inputmodel",
             "baseimagename",
-            (ddf_lite_product_path / "image_full_ampphase_di_m.NS.app.restored.fits").as_posix(),
+            (ddf_lite_product_path / "image_full_ampphase_di_m.NS").as_posix(),
         )
 
         config.set(
