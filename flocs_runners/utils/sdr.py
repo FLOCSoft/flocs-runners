@@ -18,7 +18,12 @@ def get_field_id(ms: str | Path) -> str:
         raise FileExistsError("MeasurementSet does not exist.")
 
     with ct.table(f"{path}::OBSERVATION", ack=False) as observation:
-        field_id = observation.getcell("LOFAR_TARGET", 0)
+        # Returns a list, but there should usually only be one target.
+        field_id = observation.getcell("LOFAR_TARGET", 0)[0]
+        if len(field_id) > 1:
+            raise NotImplementedError("Multiple targets encountered in OBSERVATION::LOFAR_TARGET")
+        else:
+            field_id = field_id[0]
 
     if isinstance(field_id, bytes):
         return field_id.decode().strip()
@@ -28,6 +33,7 @@ def get_field_id(ms: str | Path) -> str:
 
 class DDFLiteValidationError(Exception):
     pass
+
 
 class LoTSSSDRDownloader:
     def __init__(self, output_dir: Path = Path.cwd()):
