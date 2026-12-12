@@ -1,9 +1,6 @@
-from .utils import (
-    add_slurm_skeleton_ddf,
-    detect_compute_cluster,
-    extract_obsid_from_ms,
-    get_container_env_var,
-)
+from .utils import add_slurm_skeleton_ddf, detect_compute_cluster, extract_obsid_from_ms, get_container_env_var, sdr
+from .utils.sdr import DDFLiteValidationError, LoTSSSDRDownloader
+import configparser
 import glob
 import os
 import pathlib
@@ -53,6 +50,7 @@ class DDFConfig:
         self.rundir = tempfile.mkdtemp(prefix=f"tmp.DDF-pipeline_L{self.obsid}.", dir=workdir)
 
     def move_results_from_rundir(self):
+        self.make_symlinks_relative()
         source = self.rundir if self.restarting else pathlib.Path(self.rundir).parent.absolute().as_posix()
         outpath = self.get_results_path()
         logger.info(f"Copying results from {source} to: {outpath}")
@@ -62,10 +60,21 @@ class DDFConfig:
         date = strftime("%Y_%m_%d-%H_%M_%S", gmtime())
         return os.path.abspath(os.path.join(self.outdir, f"DDF-pipeline_L{self.obsid}_{date}"))
 
-    def submit_restart(self, ddf_container: str, slurm_params: dict):
-        command = ["apptainer", "exec", ddf_container, "pipeline.py", self.ddfconfig]
-        log_path = os.path.join(self.rundir, "log_DDF-pipeline.txt")
-        outpath = self.get_results_path()
+    def submit_restart(self, slurm_params: dict):
+        command = [
+            "flocs-run",
+            "ddf-pipeline",
+            "--scheduler",
+            "singleMachine",
+            "--restart",
+            "--rundir",
+            os.path.abspath(self.rundir),
+            "--outdir",
+            os.path.abspath(self.outdir),
+            "--config-file",
+            os.path.abspath(self.ddfconfig),
+            os.path.abspath(self.mspath),
+        ]
 
         directives = []
         if slurm_params.get("time"):
@@ -85,13 +94,7 @@ class DDFConfig:
                 "#!/bin/bash",
                 *directives,
                 f"cd {shlex.quote(self.rundir)} || exit $?",
-                f"{shlex.join(command)} > {shlex.quote(log_path)} 2>&1",
-                "status=$?",
-                "if [ \"$status\" -eq 0 ]; then",
-                "    cd / || exit $?",
-                f"    mv -- {shlex.quote(self.rundir)} {shlex.quote(outpath)} || exit $?",
-                "fi",
-                "exit \"$status\"",
+                shlex.join(command),
                 "",
             ]
         )
@@ -104,7 +107,7 @@ class DDFConfig:
     def run_restart(self, ddf_container: str, scheduler: str, slurm_params: dict):
         command = ["apptainer", "exec", ddf_container, "pipeline.py", self.ddfconfig]
         if scheduler in {"slurm", "slurm-srun"}:
-            self.submit_restart(ddf_container, slurm_params)
+            self.submit_restart(slurm_params)
             return
         if scheduler != "singleMachine":
             raise ValueError(f"Unsupported scheduler `{scheduler}` provided.")
@@ -241,10 +244,59 @@ class DDFConfig:
 
         return (dir_coordination, dir_slurmlogs)
 
+    def prepare_config_lite(self, ddf_lite_product_path: Path):
+        config = configparser.ConfigParser()
+        config.optionxform = str
+        with open(self.ddfconfig, "r") as f:
+            config.read_file(f)
+        if "inputmodel" not in config.keys():
+            config.add_section("inputmodel")
+        config.set(
+            "inputmodel",
+            "basedicomodel",
+            (ddf_lite_product_path / "image_full_ampphase_di_m.NS").as_posix(),
+        )
+        config.set(
+            "inputmodel",
+            "basemaskname",
+            (ddf_lite_product_path / "image_full_ampphase_di_m.NS.mask01.fits").as_posix(),
+        )
+        config.set(
+            "inputmodel",
+            "baseimagename",
+            (ddf_lite_product_path / "image_full_ampphase_di_m.NS").as_posix(),
+        )
+
+        config.set(
+            "image",
+            "clusterfile",
+            (ddf_lite_product_path / "image_dirin_SSD_m.npy.ClusterCat.npy").as_posix(),
+        )
+
+        new_config = ddf_lite_product_path / f"ddf-lite_L{self.obsid}.cfg"
+        with new_config.open("w") as f:
+            config.write(f)
+        self.ddfconfig = new_config.as_posix()
+
+    def make_symlinks_relative(self):
+        """Make internal solution links relative before moving the run directory."""
+        root = Path(self.rundir)
+        for link in (root / "SOLSDIR").rglob("*.npz"):
+            if link.is_symlink():
+                target = Path(os.readlink(link))
+                if target.is_absolute() and target.is_relative_to(root):
+                    if not link.is_file():
+                        raise FileNotFoundError(f"Missing DDF solution: {link} -> {target}")
+                    link.unlink()
+                    link.symlink_to(os.path.relpath(target, link.parent))
+
 
 def ddf_pipeline(
     mspath: Annotated[str, Parameter(help="Directory where MSes are located.")],
     config_file: Annotated[str, Parameter(help="Configuration file containing the ddf-pipeline settings.")],
+    lite: Annotated[
+        bool, Parameter(help="Run ddf-lite. Requires less compute by starting from a LoTSS model.")
+    ] = False,
     scheduler: Annotated[
         str,
         Parameter(help="System scheduler to use."),
@@ -295,22 +347,22 @@ def ddf_pipeline(
         os.path.abspath(args["config_file"]),
         outdir=outdir,
     )
-    unneeded_keys = [
-        "mspath",
-        "scheduler",
-        "rundir",
-        "slurm_queue",
-        "slurm_account",
-        "slurm_time",
-        "slurm_cores",
-        "slurm_memory",
-        "restart",
-        "outdir",
-        "use_node_scratch",
-    ]
-    args_for_linc = args.copy()
-    for key in unneeded_keys:
-        args_for_linc.pop(key)
+    if args["lite"]:
+        field_id = sdr.get_field_id(list(Path(args["mspath"]).glob("*pre-cal.ms"))[0])
+        output_dir = Path.cwd() / f"ddf_lite_{field_id}"
+        output_dir.mkdir(exist_ok=True)
+        try:
+            downloader = LoTSSSDRDownloader(output_dir=output_dir)
+            downloader.find_record(field_id)
+            downloader.download_products()
+            downloader.extract_products()
+            downloader.validate_products()
+            config.prepare_config_lite(output_dir)
+        except LookupError:
+            logger.warning("Observation is not an exact LoTSS pointing. DDF-lite is not yet available for this.")
+        except DDFLiteValidationError:
+            logger.critical("One or more LoTSS products failed to validate.")
+
     if args["use_node_scratch"]:
         args["rundir"] = "$TMPDIR"
     config.run_workflow(
