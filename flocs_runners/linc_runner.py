@@ -1080,7 +1080,7 @@ def target(
             config.configdict["get_RM"] = False
             if not args["target_skymodel"]:
                 logger.info("Downloading strating skymodel")
-                model = download_skymodel(config.configdict["msin"][0]["path"], output_dir=args["rundir"])
+                model = download_skymodel(config.configdict["msin"][0]["path"], output_dir=args["rundir"], survey="LOTSS")
                 args["target_skymodel"] = {"class": "File", "path": model}
                 config.configdict["target_skymodel"] = args["target_skymodel"]
         config.save(f"mslist_{config.obsid}_LINC_target.json")
