@@ -340,7 +340,7 @@ def download_skymodel(ms: str, survey: str = "TGSS", output_dir: str = os.getcwd
     name = tab.getcol("NAME")[0]
     filename = os.path.abspath(f"skymodel_LINC_{name}.txt")
     subprocess.run(
-        f"apptainer exec {os.path.join(os.environ['APPTAINER_PULLDIR'], 'astronrd_linc_latest.sif')} download_skymodel_target.py --Radius 5 --Source {survey} --targetname {name} {os.path.abspath(ms)} {os.path.join(output_dir, filename)}",
+        f"apptainer exec {os.path.join(os.environ['APPTAINER_PULLDIR'], 'astronrd_linc_latest.sif')} download_skymodel_target.py --Radius 5 --Source {survey} --fluxlimit 0.005 --targetname {name} {os.path.abspath(ms)} {os.path.join(output_dir, filename)}",
         shell=True,
     )
     return filename
