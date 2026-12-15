@@ -608,10 +608,8 @@ def calibrator(
         Parameter(help="Enable solutions transfer for non-trusted calibrator sources."),
     ] = False,
     demix_sources: Annotated[List[str], Parameter(help="Sources to demix.")] = [
-        "VirA_Gaussian",
         "CygA_Gaussian",
         "CasA_Gaussian",
-        "TauA_Gaussian",
     ],
     demix_freqres: Annotated[str, Parameter(help="Frequency resolution used when demixing.")] = "48.82kHz",
     demix_timeres: Annotated[float, Parameter(help="Time resolution used when demixing.")] = 10.0,
@@ -875,10 +873,8 @@ def target(
     propagatesolutions: Annotated[Optional[bool], Parameter(help="Propagate calibration solutions.")] = True,
     maxStddev: Annotated[Optional[float], Parameter(help="Maximum standard deviation.")] = -1.0,
     demix_sources: Annotated[Optional[List[str]], Parameter(help="Sources to demix.")] = [
-        "VirA_Gaussian",
         "CygA_Gaussian",
         "CasA_Gaussian",
-        "TauA_Gaussian",
     ],
     demix_timeres: Annotated[Optional[float], Parameter(help="Demix time resolution.")] = None,
     demix_freqres: Annotated[Optional[str], Parameter(help="Demix frequency resolution.")] = None,
