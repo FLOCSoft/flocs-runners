@@ -942,7 +942,7 @@ def target(
     chunkduration: Annotated[Optional[float], Parameter(help="Chunk duration.")] = 0.0,
     wsclean_tmpdir: Annotated[Optional[str], Parameter(help="WSClean temporary directory.")] = None,
     make_structure_plot: Annotated[Optional[bool], Parameter(help="Make structure plot.")] = False,
-    skymodel_fluxlimit: Annotated[Optional[float], Parameter(help="Skymodel flux limit.")] = None,
+    skymodel_fluxlimit: Annotated[Optional[float], Parameter(help="Skymodel flux limit.")] = 0.005,
     output_fullres_data: Annotated[Optional[bool], Parameter(help="Output full-resolution data.")] = False,
     solveralgorithm: Annotated[Optional[str], Parameter(help="Solver algorithm for DP3 to use.")] = None,
     config_only: Annotated[
@@ -1080,7 +1080,9 @@ def target(
             config.configdict["get_RM"] = False
             if not args["target_skymodel"]:
                 logger.info("Downloading strating skymodel")
-                model = download_skymodel(config.configdict["msin"][0]["path"], output_dir=args["rundir"], survey="LOTSS")
+                model = download_skymodel(
+                    config.configdict["msin"][0]["path"], output_dir=args["rundir"], survey="LOTSS"
+                )
                 args["target_skymodel"] = {"class": "File", "path": model}
                 config.configdict["target_skymodel"] = args["target_skymodel"]
         config.save(f"mslist_{config.obsid}_LINC_target.json")

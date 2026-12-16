@@ -1,6 +1,7 @@
 from .utils import add_slurm_skeleton
 from cyclopts import App, Parameter
 from typing_extensions import Any, Annotated
+import casacore.tables as ct
 import os
 import structlog
 import subprocess
@@ -11,7 +12,7 @@ logger = structlog.getLogger()
 
 
 class uGMRTConfig:
-    def __init__(self, msin: list[str], mode: str, scheduler: str = "singleMachine"):
+    def __init__(self, msin: str, mode: str, scheduler: str = "singleMachine"):
         self.scheduler = scheduler
         self.mode = mode
         self.msin = msin
@@ -25,7 +26,7 @@ class uGMRTConfig:
             logger.critical("Could not determine location of CASA measures.")
             sys.exit(1)
 
-    def run(self, workdir: str, slurm_params: dict[str, Any] = {}):
+    def run(self, cmd: list[str], workdir: str, slurm_params: dict[str, Any] = {}):
         # In case a node does not have internet access, we block CASA
         # from trying to download or update measures automatically.
         if "CASASITECONFIG" not in os.environ.keys():
@@ -36,38 +37,7 @@ class uGMRTConfig:
                 f.write("data_auto_update = False")
             os.environ["CASASITECONFIG"] = casa_site_config
 
-        cmd = ["facetselfcal"]
-        cmd += ["-i", "uGMRT_bandpass"]
-        cmd += ["--noarchive"]
-        cmd += ["--uvmin", 500]
-        cmd += ["--uvminim", 10]
-        cmd += ["--channelsout", 8]
-        cmd += ["--niter", 1000]
-        cmd += ["--useaoflagger"]
-        cmd += ["--aoflagger-strategy", "bandpass1GMRT_StokesI.lua"]
-        cmd += ["--parallelgridding", 4]
-        cmd += ["--imsize", 1024]
-        cmd += ["--pixelscale", 0.75]
-        cmd += ["--soltype-list", "['phaseonly','complexgain']"]
-        cmd += ["--solint-list", "['5sec','30m']"]
-        cmd += ["--nchan-list", "[1,1]"]
-        cmd += ["--soltypecycles-list", "[0,0]"]
-        cmd += ["--smoothnessconstraint-list", "[0.,0.]"]
-        cmd += ["--msinstartchan", 30]
-        cmd += ["--robust", -0.25]
-        cmd += ["--forwidefield"]
-        cmd += ["--removemostlyflaggedstations"]
-        cmd += ["--skymodelsetjy"]
-        cmd += ["--solve-msinnchan-list", "[10,'all']"]
-        cmd += ["--solve-msinstartchan-list", "[400,0]"]
-        cmd += ["--useaoflaggerbeforeavg", False]
-        cmd += ["--ampresetvalfactor", 100]
-        cmd += ["--bandpass"]
-        cmd += ["--bandpass-stop", 1]
-        cmd += ["--keepusingstartingskymodel"]
-        cmd += ["--useaoflagger-correcteddata"]
-        cmd += ["--aoflagger-strategy-correcteddata", "bandpass2GMRT_RRLL.lua"]
-        cmd += self.msin
+        cmd.extend(self.msin)
 
         if self.scheduler == "slurm" and slurm_params:
             wrapped_cmd = add_slurm_skeleton(
@@ -78,9 +48,7 @@ class uGMRTConfig:
             with open("temp_jobscript.sh", "w") as f:
                 f.write(wrapped_cmd)
             logger.info("Written temporary jobscript to temp_jobscript.sh")
-            out = subprocess.check_output(["sbatch", "temp_jobscript.sh"]).decode(
-                "utf-8"
-            )
+            out = subprocess.check_output(["sbatch", "temp_jobscript.sh"]).decode("utf-8")
         elif self.scheduler == "singleMachine":
             logger.info(f"Running command:\n{' '.join(cmd)}")
             out = subprocess.check_output(cmd).decode("utf-8")
@@ -89,7 +57,7 @@ class uGMRTConfig:
 
 @app.command
 def bandpass(
-    mspath: Annotated[list[str], Parameter(help="MSes to process.")],
+    msin: Annotated[str, Parameter(help="Path to the bandpass calibrator MS.")],
     rundir: Annotated[
         str,
         Parameter(help="Directory to run in."),
@@ -115,7 +83,53 @@ def bandpass(
         Parameter(help="Apptainer container to use."),
     ] = "",
 ):
-    pass
+    cmd = ["facetselfcal"]
+    cmd += ["-i", "uGMRT_bandpass"]
+    cmd += ["--noarchive"]
+    cmd += ["--uvmin", 500]
+    cmd += ["--uvminim", 10]
+    cmd += ["--channelsout", 8]
+    cmd += ["--niter", 1000]
+    cmd += ["--imsize", 1024]
+    cmd += ["--pixelscale", 0.75]
+    cmd += ["--soltype-list", "['phaseonly','complexgain']"]
+    cmd += ["--solint-list", "['5sec','30m']"]
+    cmd += ["--nchan-list", "[1,1]"]
+    cmd += ["--soltypecycles-list", "[0,0]"]
+    cmd += ["--smoothnessconstraint-list", "[0.,0.]"]
+    cmd += ["--msinstartchan", 30]
+    cmd += ["--robust", -0.25]
+    cmd += ["--forwidefield"]
+    cmd += ["--removemostlyflaggedstations"]
+    cmd += ["--skymodelsetjy"]
+    cmd += ["--solve-msinnchan-list", "[10,'all']"]
+    cmd += ["--solve-msinstartchan-list", "[400,0]"]
+    cmd += ["--useaoflaggerbeforeavg", False]
+    cmd += ["--ampresetvalfactor", 100]
+    cmd += ["--bandpass"]
+    cmd += ["--bandpass-stop", 1]
+    cmd += ["--keepusingstartingskymodel"]
+    cmd += ["--aoflagger"]
+    cmd += ["--aoflagger-strategy", "bandpass1GMRT_StokesI.lua"]
+    cmd += ["--aoflagger-correcteddata"]
+    cmd += ["--aoflagger-strategy-correcteddata", "bandpass2GMRT_RRLL.lua"]
+
+    name = ct.taql(f"select NAME from {msin}::FIELD")
+    ms_is_bandpass_cal = False
+    if "3c286" in name.lower():
+        ms_is_bandpass_cal = True
+    elif "3c48" in name.lower():
+        ms_is_bandpass_cal = True
+    elif "3c147" in name.lower():
+        ms_is_bandpass_cal = True
+    if not ms_is_bandpass_cal:
+        logger.critical(
+            "Provided MS is not a bandpass calibrator, or the FIELD table uses a non-standard name. Please provide an observation of 3C286, 3C147 or 3C48."
+        )
+        sys.exit(-1)
+
+    runner = uGMRTConfig(msin=msin, mode="bandpass")
+    runner.run(cmd, workdir=rundir)
 
 
 @app.command
