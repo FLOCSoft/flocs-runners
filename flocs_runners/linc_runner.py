@@ -904,7 +904,7 @@ def target(
     ),
     target_skymodel: Annotated[Optional[dict], Parameter(help="Target sky model.", converter=cwl_file)] = None,
     use_target: Annotated[Optional[bool], Parameter(help="Use target sky model.")] = True,
-    skymodel_source: Annotated[Optional[str], Parameter(help="Skymodel source.")] = "TGSS",
+    skymodel_source: Annotated[Optional[str], Parameter(help="Skymodel source.")] = "LOTSS",
     avg_timeresolution: Annotated[Optional[int], Parameter(help="Averaging time resolution.")] = 4,
     avg_freqresolution: Annotated[Optional[str], Parameter(help="Averaging frequency resolution.")] = "48.82kHz",
     avg_timeresolution_concat: Annotated[Optional[int], Parameter(help="Concat averaging time resolution.")] = 8,
@@ -942,7 +942,7 @@ def target(
     chunkduration: Annotated[Optional[float], Parameter(help="Chunk duration.")] = 0.0,
     wsclean_tmpdir: Annotated[Optional[str], Parameter(help="WSClean temporary directory.")] = None,
     make_structure_plot: Annotated[Optional[bool], Parameter(help="Make structure plot.")] = False,
-    skymodel_fluxlimit: Annotated[Optional[float], Parameter(help="Skymodel flux limit.")] = None,
+    skymodel_fluxlimit: Annotated[Optional[float], Parameter(help="Skymodel flux limit.")] = 0.005,
     output_fullres_data: Annotated[Optional[bool], Parameter(help="Output full-resolution data.")] = False,
     solveralgorithm: Annotated[Optional[str], Parameter(help="Solver algorithm for DP3 to use.")] = None,
     config_only: Annotated[
@@ -1080,7 +1080,9 @@ def target(
             config.configdict["get_RM"] = False
             if not args["target_skymodel"]:
                 logger.info("Downloading strating skymodel")
-                model = download_skymodel(config.configdict["msin"][0]["path"], output_dir=args["rundir"])
+                model = download_skymodel(
+                    config.configdict["msin"][0]["path"], output_dir=args["rundir"], survey=args["skymodel_source"]
+                )
                 args["target_skymodel"] = {"class": "File", "path": model}
                 config.configdict["target_skymodel"] = args["target_skymodel"]
         config.save(f"mslist_{config.obsid}_LINC_target.json")
