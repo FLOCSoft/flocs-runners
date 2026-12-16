@@ -904,7 +904,7 @@ def target(
     ),
     target_skymodel: Annotated[Optional[dict], Parameter(help="Target sky model.", converter=cwl_file)] = None,
     use_target: Annotated[Optional[bool], Parameter(help="Use target sky model.")] = True,
-    skymodel_source: Annotated[Optional[str], Parameter(help="Skymodel source.")] = "TGSS",
+    skymodel_source: Annotated[Optional[str], Parameter(help="Skymodel source.")] = "LOTSS",
     avg_timeresolution: Annotated[Optional[int], Parameter(help="Averaging time resolution.")] = 4,
     avg_freqresolution: Annotated[Optional[str], Parameter(help="Averaging frequency resolution.")] = "48.82kHz",
     avg_timeresolution_concat: Annotated[Optional[int], Parameter(help="Concat averaging time resolution.")] = 8,
@@ -1081,7 +1081,7 @@ def target(
             if not args["target_skymodel"]:
                 logger.info("Downloading strating skymodel")
                 model = download_skymodel(
-                    config.configdict["msin"][0]["path"], output_dir=args["rundir"], survey="LOTSS"
+                    config.configdict["msin"][0]["path"], output_dir=args["rundir"], survey=args["skymodel_source"]
                 )
                 args["target_skymodel"] = {"class": "File", "path": model}
                 config.configdict["target_skymodel"] = args["target_skymodel"]
